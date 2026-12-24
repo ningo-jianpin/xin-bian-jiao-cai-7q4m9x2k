@@ -204,104 +204,218 @@ async function downloadFile(b){
   }
 }
 
-/* ---------- 阅读器 ---------- */
-let pdfDoc = null, zoomStep = 0, pageObserver = null, renderToken = 0;
-const ZOOMS = [1, 1.5, 2.2, 3];
+/* ---------- 阅读器: 真翻书 (StPageFlip) + 轻微翻书音效 ---------- */
+let pdfDoc = null, pageFlip = null, readerToken = 0;
+let pageImages = [];           // 当前书每页的图片 dataURL
+let pageAspect = 0.707;        // 页宽/页高
+const renderedCache = new Map(); // bookId -> {images, aspect}
+
+/* --- 翻书音效: 合成的纸页声, 轻微 --- */
+let audioCtx = null;
+let soundOn = localStorage.getItem('xinbian-sound') !== 'off';
+function updateSoundBtn(){ $('#rSound').textContent = soundOn ? '音效开' : '音效关'; }
+function playFlipSound(){
+  if (!soundOn) return;
+  try{
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const t = audioCtx.currentTime;
+    const dur = 0.38;
+    const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < data.length; i++){
+      const k = i / data.length;
+      // 纸声: 噪声 + 轻微的刷刷起伏
+      data[i] = (Math.random() * 2 - 1) * Math.sin(k * Math.PI) * (0.55 + 0.45 * Math.sin(k * 22));
+    }
+    const src = audioCtx.createBufferSource(); src.buffer = buf;
+    const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.7;
+    bp.frequency.setValueAtTime(900, t);
+    bp.frequency.exponentialRampToValueAtTime(2600, t + dur * 0.45);
+    bp.frequency.exponentialRampToValueAtTime(700, t + dur);
+    const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500;
+    const gain = audioCtx.createGain();
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.10, t + 0.07);   // 轻微音量
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(bp); bp.connect(hp); hp.connect(gain); gain.connect(audioCtx.destination);
+    src.start(t); src.stop(t + dur);
+  }catch(e){}
+}
+$('#rSound').onclick = () => {
+  soundOn = !soundOn;
+  localStorage.setItem('xinbian-sound', soundOn ? 'on' : 'off');
+  updateSoundBtn();
+  if (soundOn) playFlipSound();
+};
+updateSoundBtn();
+
 async function openReader(b){
-  curBook = b; zoomStep = 0; renderToken++;
+  curBook = b;
+  const token = ++readerToken;
   $('#reader').classList.add('on');
   document.body.style.overflow = 'hidden';
   $('#rTitle').textContent = b.title;
   $('#rPage').textContent = '';
-  const body = $('#rBody');
+  const stage = $('#rStage');
   if (b.type === 'html'){
-    body.style.padding = '0';
-    body.innerHTML = `<iframe src="${b.file}" title="${b.title}"></iframe>`;
+    $('#rRailBox').style.display = 'none';
+    $('#rZoom').style.display = 'none';
+    stage.innerHTML = `<iframe src="${b.file}" title="${b.title}"></iframe>`;
     return;
   }
-  body.style.padding = '';
-  body.innerHTML = '<div class="rload">正在打开《' + b.title + '》…<br>第一次打开要加载一下，存到手机后就快了</div>';
+  $('#rRailBox').style.display = '';
+  $('#rZoom').style.display = '';
+  stage.innerHTML = '<div class="rload">正在打开《' + b.title + '》…</div>';
   try{
-    if (!window.pdfjsLib) throw new Error('阅读器没加载好');
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js';
-    let data = null;
-    if ('caches' in window){
-      const cache = await caches.open(BOOK_CACHE);
-      const hit = await cache.match(new URL(b.file, location.href).href);
-      if (hit) data = await hit.arrayBuffer();
-    }
-    const task = data ? pdfjsLib.getDocument({ data }) : pdfjsLib.getDocument(b.file);
-    pdfDoc = await task.promise;
-    await layoutPages(b);
-  }catch(e){
-    body.innerHTML = '<div class="rload">这本没打开。' + (navigator.onLine ? '请返回书柜再试一次，或点右上角下载后看。' : '现在断网，这本还没存到手机，先联网离线下载它。') + '</div>';
-  }
-}
-async function layoutPages(b){
-  const token = ++renderToken;
-  const body = $('#rBody');
-  const first = await pdfDoc.getPage(1);
-  const vp1 = first.getViewport({ scale: 1 });
-  const avail = Math.min(body.clientWidth - 20, 860);
-  const cssW = Math.round(avail * ZOOMS[zoomStep]);
-  const ratio = vp1.height / vp1.width;
-  body.innerHTML = '';
-  const boxes = [];
-  for (let i = 1; i <= pdfDoc.numPages; i++){
-    const box = document.createElement('div');
-    box.className = 'pagebox';
-    box.style.width = cssW + 'px';
-    box.style.height = Math.round(cssW * ratio) + 'px';
-    box.dataset.page = i;
-    box.innerHTML = `<div class="ph">第 ${i} 页</div>`;
-    body.appendChild(box);
-    boxes.push(box);
-  }
-  $('#rPage').textContent = '1 / ' + pdfDoc.numPages;
-  if (pageObserver) pageObserver.disconnect();
-  pageObserver = new IntersectionObserver(entries => {
-    for (const en of entries){
-      if (en.isIntersecting){
-        renderPage(+en.target.dataset.page, en.target, cssW, token);
-        $('#rPage').textContent = en.target.dataset.page + ' / ' + pdfDoc.numPages;
+    if (!window.pdfjsLib || !window.St) throw new Error('阅读器没加载好');
+    let cached = renderedCache.get(b.id);
+    if (!cached){
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js';
+      let data = null;
+      if ('caches' in window){
+        const cache = await caches.open(BOOK_CACHE);
+        const hit = await cache.match(new URL(b.file, location.href).href);
+        if (hit) data = await hit.arrayBuffer();
       }
+      const task = data ? pdfjsLib.getDocument({ data }) : pdfjsLib.getDocument(b.file);
+      pdfDoc = await task.promise;
+      if (token !== readerToken) return;
+      const first = await pdfDoc.getPage(1);
+      const vp1 = first.getViewport({ scale: 1 });
+      pageAspect = vp1.width / vp1.height;
+      // 按屏幕算渲染宽度: 竖屏整页宽, 横屏半页宽, 留一点清晰度余量
+      const stageW = stage.clientWidth || 400;
+      const targetW = Math.round(Math.min(980, Math.max(560, stageW * 1.35)));
+      pageImages = [];
+      for (let i = 1; i <= pdfDoc.numPages; i++){
+        if (token !== readerToken) return;
+        stage.innerHTML = `<div class="rload">正在装订《${b.title}》…<br>${i} / ${pdfDoc.numPages} 页</div>`;
+        const page = await pdfDoc.getPage(i);
+        const vp0 = page.getViewport({ scale: 1 });
+        const scale = targetW / vp0.width;
+        const vp = page.getViewport({ scale });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(vp.width);
+        canvas.height = Math.round(vp.height);
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        pageImages.push(canvas.toDataURL('image/jpeg', 0.78));
+      }
+      cached = { images: pageImages, aspect: pageAspect, doc: pdfDoc };
+      renderedCache.clear();               // 只留当前这本, 省内存
+      renderedCache.set(b.id, cached);
+    } else {
+      pageImages = cached.images;
+      pageAspect = cached.aspect;
+      pdfDoc = cached.doc;
     }
-  }, { root: body, rootMargin: '900px 0px' });
-  boxes.forEach(x => pageObserver.observe(x));
+    if (token !== readerToken) return;
+    buildFlipBook(b);
+  }catch(e){
+    stage.innerHTML = '<div class="rload">这本没打开。' + (navigator.onLine ? '请返回书柜再试一次，或点右上角下载后看。' : '现在断网，这本还没存到手机，先联网离线下载它。') + '</div>';
+  }
 }
-async function renderPage(num, box, cssW, token){
-  if (box.dataset.done === String(cssW)) return;
-  box.dataset.done = String(cssW);
-  try{
-    const page = await pdfDoc.getPage(num);
-    if (token !== renderToken) return;
-    const vp1 = page.getViewport({ scale: 1 });
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const scale = cssW / vp1.width * dpr;
-    const vp = page.getViewport({ scale });
+
+function buildFlipBook(b){
+  const stage = $('#rStage');
+  stage.innerHTML = '<div id="flipBook"></div>';
+  const baseW = 496;
+  const baseH = Math.round(baseW / pageAspect);
+  pageFlip = new St.PageFlip($('#flipBook'), {
+    width: baseW, height: baseH,
+    size: 'stretch',
+    minWidth: 250, maxWidth: pageAspect > 1 ? 900 : 640,
+    minHeight: Math.round(250 / pageAspect), maxHeight: Math.round((pageAspect > 1 ? 900 : 640) / pageAspect),
+    maxShadowOpacity: 0.42,
+    showCover: true,
+    mobileScrollSupport: false,
+    swipeDistance: 22,
+    flippingTime: 680,
+    usePortrait: true,
+    autoSize: true,
+    drawShadow: true
+  });
+  pageFlip.loadFromImages(pageImages);
+  // 页码栏缩略图
+  $('#rJumpTotal').textContent = '/' + pageImages.length;
+  $('#rJump').max = pageImages.length;
+  $('#rThumbs').innerHTML = pageImages.map((p,i) =>
+    `<button class="thumb" data-i="${i}"><img src="${p}" alt="第${i+1}页" loading="lazy"><i>${i+1}</i></button>`).join('');
+  document.querySelectorAll('#rThumbs .thumb').forEach(el => el.onclick = () => {
+    const i = +el.dataset.i;
+    if (pageFlip && i !== pageFlip.getCurrentPageIndex()) pageFlip.flip(i, 'top');
+  });
+  pageFlip.on('flip', e => syncReaderUI(e.data));
+  pageFlip.on('changeOrientation', () => setTimeout(() => {
+    if (pageFlip) syncReaderUI(pageFlip.getCurrentPageIndex());
+  }, 60));
+  let lastState = '';
+  pageFlip.on('changeState', e => {
+    if (e.data === 'flipping' && lastState !== 'flipping') playFlipSound();
+    lastState = e.data;
+  });
+  syncReaderUI(0);
+}
+function syncReaderUI(idx){
+  if (!pageFlip) return;
+  const spread = pageFlip.getOrientation && pageFlip.getOrientation() === 'landscape';
+  const n = pageImages.length;
+  $('#rPage').textContent = spread && idx > 0 && idx + 1 < n
+    ? `${idx+1}–${idx+2} / ${n}` : `${idx+1} / ${n}`;
+  $('#rJump').value = idx + 1;
+  document.querySelectorAll('#rThumbs .thumb').forEach((el,i) => {
+    el.classList.toggle('on', spread ? (i===idx || i===idx+1) : i===idx);
+    if (i===idx) el.scrollIntoView({ block:'nearest', behavior:'smooth' });
+  });
+}
+$('#rJump').addEventListener('change', e => {
+  if (!pageFlip) return;
+  const v = Math.max(1, Math.min(pageImages.length, +e.target.value || 1));
+  pageFlip.flip(v - 1, 'top');
+});
+$('#rRail').onclick = () => {
+  $('#rRailBox').classList.toggle('hide');
+  setTimeout(() => { if (pageFlip && pageFlip.update) pageFlip.update(); }, 80);
+};
+$('#rZoom').onclick = async () => {
+  if (!pageFlip || !pdfDoc) return;
+  const idx = pageFlip.getCurrentPageIndex();
+  $('#zTitle').textContent = curBook.title + ' · 第 ' + (idx+1) + ' 页';
+  $('#zImg').src = pageImages[idx];
+  $('#zoomView').classList.add('on');
+  try{ // 换一张高清的
+    const page = await pdfDoc.getPage(idx + 1);
+    const vp0 = page.getViewport({ scale: 1 });
+    const vp = page.getViewport({ scale: 1500 / vp0.width });
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(vp.width);
-    canvas.height = Math.round(vp.height);
-    box.style.height = Math.round(cssW * vp1.height / vp1.width) + 'px';
-    await page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
-    if (token !== renderToken) return;
-    box.innerHTML = '';
-    box.appendChild(canvas);
-  }catch(e){ box.dataset.done = ''; }
-}
+    canvas.width = Math.round(vp.width); canvas.height = Math.round(vp.height);
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0,0,canvas.width,canvas.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    if ($('#zoomView').classList.contains('on')) $('#zImg').src = canvas.toDataURL('image/jpeg', 0.85);
+  }catch(e){}
+};
+$('#zBack').onclick = () => $('#zoomView').classList.remove('on');
+
 function closeReader(){
-  renderToken++;
-  if (pageObserver) pageObserver.disconnect();
+  readerToken++;
+  $('#zoomView').classList.remove('on');
   $('#reader').classList.remove('on');
   document.body.style.overflow = '';
-  $('#rBody').innerHTML = '';
-  if (pdfDoc){ pdfDoc.destroy(); pdfDoc = null; }
+  if (pageFlip){ try{ pageFlip.destroy(); }catch(e){} pageFlip = null; }
+  $('#rStage').innerHTML = '';
+  $('#rThumbs').innerHTML = '';
 }
 $('#rBack').onclick = closeReader;
 $('#rDownload').onclick = () => downloadFile(curBook);
-$('#rZoomIn').onclick = () => { if (pdfDoc && zoomStep < ZOOMS.length - 1){ zoomStep++; layoutPages(curBook); } };
-$('#rZoomOut').onclick = () => { if (pdfDoc && zoomStep > 0){ zoomStep--; layoutPages(curBook); } };
-document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closeReader(); closeSheet(); } });
+document.addEventListener('keydown', e => {
+  if (!$('#reader').classList.contains('on')) return;
+  if (e.key === 'Escape'){ $('#zoomView').classList.remove('on'); closeReader(); closeSheet(); }
+  if (pageFlip && e.key === 'ArrowRight') pageFlip.flipNext('bottom');
+  if (pageFlip && e.key === 'ArrowLeft') pageFlip.flipPrev('bottom');
+});
 
 /* ---------- 启动 ---------- */
 (async function init(){

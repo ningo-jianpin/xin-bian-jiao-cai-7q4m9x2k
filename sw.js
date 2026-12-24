@@ -1,10 +1,10 @@
 'use strict';
-const SHELL_CACHE = 'xinbian-shell-v1';
+const SHELL_CACHE = 'xinbian-shell-v2';
 const BOOK_CACHE = 'xinbian-books-v1';
 const SHELL = [
   './', 'index.html', 'app.js', 'books.json',
   'manifest.webmanifest', 'icon-180.png', 'icon-512.png',
-  'lib/pdf.min.js', 'lib/pdf.worker.min.js'
+  'lib/pdf.min.js', 'lib/pdf.worker.min.js', 'lib/page-flip.browser.js'
 ];
 
 self.addEventListener('install', e => {
