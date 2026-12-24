@@ -1,9 +1,9 @@
 'use strict';
-const SHELL_CACHE = 'xinbian-shell-v4';
+const SHELL_CACHE = 'xinbian-shell-v5';
 const BOOK_CACHE = 'xinbian-books-v1';
 const SHELL = [
   './', 'index.html', 'app.js', 'books.json',
-  'manifest.webmanifest', 'icon-180.png', 'icon-512.png',
+  'manifest.webmanifest', 'icon-180.png', 'icon-512.png', 'brand-plaque.png', 'title-cangshuge.png',
   'lib/pdf.min.js', 'lib/pdf.worker.min.js', 'lib/page-flip.browser.js'
 ];
 
