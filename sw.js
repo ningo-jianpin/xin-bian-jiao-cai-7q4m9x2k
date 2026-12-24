@@ -1,5 +1,5 @@
 'use strict';
-const SHELL_CACHE = 'xinbian-shell-v3';
+const SHELL_CACHE = 'xinbian-shell-v4';
 const BOOK_CACHE = 'xinbian-books-v1';
 const SHELL = [
   './', 'index.html', 'app.js', 'books.json',

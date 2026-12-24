@@ -286,7 +286,7 @@ async function openReader(b){
       pageAspect = vp1.width / vp1.height;
       // 按屏幕算渲染宽度: 竖屏整页宽, 横屏半页宽, 留一点清晰度余量
       const stageW = stage.clientWidth || 400;
-      const targetW = Math.round(Math.min(1180, Math.max(820, stageW * 1.9)));
+      const targetW = pdfDoc.numPages <= 30 ? 2000 : 1500;
       pageImages = [];
       for (let i = 1; i <= pdfDoc.numPages; i++){
         if (token !== readerToken) return;
@@ -301,7 +301,7 @@ async function openReader(b){
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
         await page.render({ canvasContext: ctx, viewport: vp }).promise;
-        pageImages.push(canvas.toDataURL('image/jpeg', 0.84));
+        pageImages.push(canvas.toDataURL('image/jpeg', 0.86));
       }
       cached = { images: pageImages, aspect: pageAspect, doc: pdfDoc };
       renderedCache.clear();               // 只留当前这本, 省内存
@@ -327,7 +327,7 @@ function buildFlipBook(b, startIdx = 0){
   const stage = $('#rStage');
   flipMode = stageMode();
   if (pageFlip){ try{ pageFlip.destroy(); }catch(e){} pageFlip = null; }
-  stage.innerHTML = '<div id="zoomWrap"><div id="flipBook"></div></div>';
+  stage.innerHTML = '<div id="zoomWrap"><div id="flipBook"></div></div><img id="hiImg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;pointer-events:none;will-change:transform">';
   resetPinchZoom();
   const baseW = 496;
   const baseH = Math.round(baseW / pageAspect);
@@ -406,15 +406,25 @@ window.addEventListener('resize', () => {
 /* 双指缩放 + 放大后单指拖动 + 点击/快速滑动翻页 */
 let pinchZoom = 1, pinchPanX = 0, pinchPanY = 0;
 function applyPinchZoom(){
-  const w = $('#zoomWrap');
-  if (w) w.style.transform = `translate(${pinchPanX}px,${pinchPanY}px) scale(${pinchZoom})`;
+  const w = $('#zoomWrap'), hi = $('#hiImg');
+  if (!w) return;
+  if (hi && pinchZoom > 1.05 && pageImages[flipIdx]){
+    hi.src = pageImages[flipIdx]; hi.style.display = 'block';
+    hi.style.transform = `translate(${pinchPanX}px,${pinchPanY}px) scale(${pinchZoom})`;
+    w.style.visibility = 'hidden';
+  } else {
+    if (hi) hi.style.display = 'none';
+    w.style.visibility = 'visible';
+    w.style.transform = `translate(${pinchPanX}px,${pinchPanY}px) scale(${pinchZoom})`;
+  }
 }
 function resetPinchZoom(){ pinchZoom = 1; pinchPanX = 0; pinchPanY = 0; applyPinchZoom(); }
 (function(){
   const stage = $('#rStage');
-  let pinch = null, pan = null, lastTap = 0, touchStart = null;
+  let pinch = null, pan = null, lastTap = 0, touchStart = null, gestureLock = false;
   stage.addEventListener('touchstart', e => {
     if (e.touches.length === 2){
+      gestureLock = true; touchStart = null;
       const [a,b] = e.touches;
       pinch = { d: Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY), z: pinchZoom, px: pinchPanX, py: pinchPanY };
       pan = null;
@@ -428,6 +438,7 @@ function resetPinchZoom(){ pinchZoom = 1; pinchPanX = 0; pinchPanY = 0; applyPin
     }
   }, { capture:true, passive:false });
   stage.addEventListener('touchmove', e => {
+    if (gestureLock && e.touches.length < 2 && pinchZoom <= 1.05){ e.preventDefault(); e.stopPropagation(); return; }
     if (pinch && e.touches.length === 2){
       const [a,b] = e.touches;
       const d = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY);
@@ -446,6 +457,14 @@ function resetPinchZoom(){ pinchZoom = 1; pinchPanX = 0; pinchPanY = 0; applyPin
     }
   }, { capture:true, passive:false });
   stage.addEventListener('touchend', e => {
+    if (gestureLock){
+      e.preventDefault(); e.stopPropagation();
+      if (e.touches.length === 0){
+        gestureLock = false; pinch = null; pan = null; touchStart = null;
+        if (pinchZoom <= 1.05){ resetPinchZoom(); if (pageFlip) buildFlipBook(curBook, flipIdx); }
+      }
+      return;
+    }
     if (pageFlip && pinchZoom <= 1.02 && touchStart && e.changedTouches.length === 1 && e.touches.length === 0){
       const c = e.changedTouches[0];
       const dx = c.clientX - touchStart.x, dy = c.clientY - touchStart.y, dt = Date.now() - touchStart.t;

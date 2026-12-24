@@ -109,8 +109,7 @@ h1{margin:0;font-size:clamp(30px,7vw,46px);letter-spacing:.34em;text-indent:.34e
   box-shadow:6px 10px 18px rgba(0,0,0,.62), inset 0 0 0 1px rgba(0,0,0,.18);
   transition:transform .22s ease, box-shadow .22s ease}
 .cover img{width:100%;height:100%;object-fit:cover;display:block}
-.cover::before{content:"";position:absolute;inset:0 auto 0 0;width:4px;z-index:2;
-  background:linear-gradient(90deg,rgba(0,0,0,.28),transparent)}
+
 .book:hover .cover,.book:focus-visible .cover{transform:translateY(-7px) rotate(-.6deg);
   box-shadow:10px 20px 26px rgba(0,0,0,.68)}
 .offmark{position:absolute;right:6px;top:6px;z-index:3;background:rgba(58,92,44,.94);color:#eaf6df;
@@ -256,14 +255,13 @@ footer{text-align:center;color:rgba(201,184,148,.72);font-size:13px;margin-top:3
     <button class="rbtn" id="rDownload">下载</button>
   </div>
   <div class="rmain">
-    <div class="rstage" id="rStage"><div id="zoomWrap"></div></div>
-    <aside class="rail" id="rRailBox">
+    <div class="rstage" id="rStage"><div id="zoomWrap"></div><img id="hiImg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:none;pointer-events:none;will-change:transform"></div>
+    <aside class="rail hide" id="rRailBox">
       <div class="lab">选页</div>
       <div class="jump"><input id="rJump" type="number" min="1" value="1"><span id="rJumpTotal"></span></div>
       <div class="thumbs" id="rThumbs"></div>
     </aside>
   </div>
-  <div class="rhint">点右侧下一页、左侧上一页 · 滑动或抓页角翻页 · 双指捏合放大缩小</div>
 </section>
 
 <section class="zoomview" id="zoomView">
