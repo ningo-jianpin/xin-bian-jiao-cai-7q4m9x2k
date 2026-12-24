@@ -31,7 +31,7 @@ function renderShelves(){
         </button>`).join('')}
       </div><div class="plank"></div></section>`;
   }).join('');
-  document.querySelectorAll('.book').forEach(el => el.onclick = () => openSheet(BOOKS.find(b => b.id === el.dataset.id)));
+  document.querySelectorAll('.book').forEach(el => el.onclick = () => openReader(BOOKS.find(b => b.id === el.dataset.id)));
 }
 function applyFilter(){
   const q = $('#q').value.trim();
@@ -286,7 +286,7 @@ async function openReader(b){
       pageAspect = vp1.width / vp1.height;
       // 按屏幕算渲染宽度: 竖屏整页宽, 横屏半页宽, 留一点清晰度余量
       const stageW = stage.clientWidth || 400;
-      const targetW = Math.round(Math.min(980, Math.max(560, stageW * 1.35)));
+      const targetW = Math.round(Math.min(1180, Math.max(820, stageW * 1.9)));
       pageImages = [];
       for (let i = 1; i <= pdfDoc.numPages; i++){
         if (token !== readerToken) return;
@@ -301,7 +301,7 @@ async function openReader(b){
         const ctx = canvas.getContext('2d');
         ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
         await page.render({ canvasContext: ctx, viewport: vp }).promise;
-        pageImages.push(canvas.toDataURL('image/jpeg', 0.78));
+        pageImages.push(canvas.toDataURL('image/jpeg', 0.84));
       }
       cached = { images: pageImages, aspect: pageAspect, doc: pdfDoc };
       renderedCache.clear();               // 只留当前这本, 省内存
@@ -318,15 +318,25 @@ async function openReader(b){
   }
 }
 
-function buildFlipBook(b){
+let flipMode = '', flipIdx = 0;
+function stageMode(){
+  const st = $('#rStage');
+  return st.clientHeight >= st.clientWidth ? 'portrait' : 'landscape';
+}
+function buildFlipBook(b, startIdx = 0){
   const stage = $('#rStage');
-  stage.innerHTML = '<div id="flipBook"></div>';
+  flipMode = stageMode();
+  if (pageFlip){ try{ pageFlip.destroy(); }catch(e){} pageFlip = null; }
+  stage.innerHTML = '<div id="zoomWrap"><div id="flipBook"></div></div>';
+  resetPinchZoom();
   const baseW = 496;
   const baseH = Math.round(baseW / pageAspect);
   pageFlip = new St.PageFlip($('#flipBook'), {
     width: baseW, height: baseH,
     size: 'stretch',
-    minWidth: 250, maxWidth: pageAspect > 1 ? 900 : 640,
+    // 按舞台高宽强制: 竖屏单页, 横屏双页(Duo展开竖屏很宽, 不能只看宽度)
+    minWidth: flipMode === 'portrait' ? Math.ceil(stage.clientWidth / 2) + 12 : 180,
+    maxWidth: pageAspect > 1 ? 900 : 640,
     minHeight: Math.round(250 / pageAspect), maxHeight: Math.round((pageAspect > 1 ? 900 : 640) / pageAspect),
     maxShadowOpacity: 0.42,
     showCover: true,
@@ -338,6 +348,7 @@ function buildFlipBook(b){
     drawShadow: true
   });
   pageFlip.loadFromImages(pageImages);
+  if (startIdx > 0) pageFlip.turnToPage(startIdx);
   // 页码栏缩略图
   $('#rJumpTotal').textContent = '/' + pageImages.length;
   $('#rJump').max = pageImages.length;
@@ -347,20 +358,18 @@ function buildFlipBook(b){
     const i = +el.dataset.i;
     if (pageFlip && i !== pageFlip.getCurrentPageIndex()) pageFlip.flip(i, 'top');
   });
-  pageFlip.on('flip', e => syncReaderUI(e.data));
-  pageFlip.on('changeOrientation', () => setTimeout(() => {
-    if (pageFlip) syncReaderUI(pageFlip.getCurrentPageIndex());
-  }, 60));
+  pageFlip.on('flip', e => { flipIdx = e.data; syncReaderUI(e.data); });
   let lastState = '';
   pageFlip.on('changeState', e => {
     if (e.data === 'flipping' && lastState !== 'flipping') playFlipSound();
     lastState = e.data;
   });
-  syncReaderUI(0);
+  flipIdx = pageFlip.getCurrentPageIndex();
+  syncReaderUI(flipIdx);
 }
 function syncReaderUI(idx){
   if (!pageFlip) return;
-  const spread = pageFlip.getOrientation && pageFlip.getOrientation() === 'landscape';
+  const spread = flipMode === 'landscape';
   const n = pageImages.length;
   $('#rPage').textContent = spread && idx > 0 && idx + 1 < n
     ? `${idx+1}–${idx+2} / ${n}` : `${idx+1} / ${n}`;
@@ -377,8 +386,91 @@ $('#rJump').addEventListener('change', e => {
 });
 $('#rRail').onclick = () => {
   $('#rRailBox').classList.toggle('hide');
-  setTimeout(() => { if (pageFlip && pageFlip.update) pageFlip.update(); }, 80);
+  setTimeout(() => {
+    if (!pageFlip) return;
+    if (stageMode() !== flipMode) buildFlipBook(curBook, flipIdx);
+    else if (pageFlip.update) pageFlip.update();
+  }, 80);
 };
+let flipResizeTimer = null;
+window.addEventListener('resize', () => {
+  if (!$('#reader').classList.contains('on') || !pageFlip) return;
+  clearTimeout(flipResizeTimer);
+  flipResizeTimer = setTimeout(() => {
+    if (!pageFlip) return;
+    if (stageMode() !== flipMode) buildFlipBook(curBook, flipIdx);
+    else if (pageFlip.update) pageFlip.update();
+  }, 180);
+});
+
+/* 双指缩放 + 放大后单指拖动 + 点击/快速滑动翻页 */
+let pinchZoom = 1, pinchPanX = 0, pinchPanY = 0;
+function applyPinchZoom(){
+  const w = $('#zoomWrap');
+  if (w) w.style.transform = `translate(${pinchPanX}px,${pinchPanY}px) scale(${pinchZoom})`;
+}
+function resetPinchZoom(){ pinchZoom = 1; pinchPanX = 0; pinchPanY = 0; applyPinchZoom(); }
+(function(){
+  const stage = $('#rStage');
+  let pinch = null, pan = null, lastTap = 0, touchStart = null;
+  stage.addEventListener('touchstart', e => {
+    if (e.touches.length === 2){
+      const [a,b] = e.touches;
+      pinch = { d: Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY), z: pinchZoom, px: pinchPanX, py: pinchPanY };
+      pan = null;
+      e.preventDefault(); e.stopPropagation();
+    } else if (e.touches.length === 1){
+      touchStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+      if (pinchZoom > 1.02){
+        pan = { x: e.touches[0].clientX, y: e.touches[0].clientY, px: pinchPanX, py: pinchPanY };
+        e.preventDefault(); e.stopPropagation();
+      }
+    }
+  }, { capture:true, passive:false });
+  stage.addEventListener('touchmove', e => {
+    if (pinch && e.touches.length === 2){
+      const [a,b] = e.touches;
+      const d = Math.hypot(a.clientX-b.clientX, a.clientY-b.clientY);
+      pinchZoom = Math.max(1, Math.min(3.2, pinch.z * d / pinch.d));
+      if (pinchZoom <= 1.02){ pinchPanX = 0; pinchPanY = 0; }
+      else { pinchPanX = pinch.px; pinchPanY = pinch.py; }
+      applyPinchZoom();
+      e.preventDefault(); e.stopPropagation();
+    } else if (pan && e.touches.length === 1){
+      const limX = stage.clientWidth * (pinchZoom - 1) / 2 + 40;
+      const limY = stage.clientHeight * (pinchZoom - 1) / 2 + 40;
+      pinchPanX = Math.max(-limX, Math.min(limX, pan.px + e.touches[0].clientX - pan.x));
+      pinchPanY = Math.max(-limY, Math.min(limY, pan.py + e.touches[0].clientY - pan.y));
+      applyPinchZoom();
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, { capture:true, passive:false });
+  stage.addEventListener('touchend', e => {
+    if (pageFlip && pinchZoom <= 1.02 && touchStart && e.changedTouches.length === 1 && e.touches.length === 0){
+      const c = e.changedTouches[0];
+      const dx = c.clientX - touchStart.x, dy = c.clientY - touchStart.y, dt = Date.now() - touchStart.t;
+      const rect = stage.getBoundingClientRect();
+      if (Math.hypot(dx,dy) < 14 && dt < 500){
+        if (c.clientX > rect.left + rect.width * 0.42) pageFlip.flipNext('bottom');
+        else pageFlip.flipPrev('bottom');
+        touchStart = null; e.preventDefault(); e.stopPropagation(); return;
+      }
+      if (Math.abs(dx) > 70 && Math.abs(dy) < 90 && dt < 700){
+        if (dx < 0) pageFlip.flipNext('bottom'); else pageFlip.flipPrev('bottom');
+        touchStart = null; e.preventDefault(); e.stopPropagation(); return;
+      }
+    }
+    touchStart = null;
+    if (e.touches.length < 2) pinch = null;
+    if (e.touches.length === 0){
+      pan = null;
+      if (pinchZoom <= 1.02 && pinchZoom !== 1) resetPinchZoom();
+      const now = Date.now();
+      if (now - lastTap < 300 && pinchZoom > 1.02){ resetPinchZoom(); e.preventDefault(); e.stopPropagation(); }
+      lastTap = now;
+    }
+  }, { capture:true, passive:false });
+})();
 $('#rZoom').onclick = async () => {
   if (!pageFlip || !pdfDoc) return;
   const idx = pageFlip.getCurrentPageIndex();
