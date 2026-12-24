@@ -18,7 +18,7 @@
   --wall:#2b2016; --wall2:#1d150e; --wood:#6b4423; --wood2:#4a2d15; --wood3:#7d5329;
   --brass:#c9a25c; --brass2:#e8cd8f; --paper:#f3e9d2; --ink:#2a2118;
   --muted:#c9b894; --accent:#a83226; --green:#7fae6a;
-  --pad:max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --pad:clamp(12px, 4vw, 20px);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{scroll-behavior:smooth}
@@ -184,7 +184,7 @@ footer{text-align:center;color:rgba(201,184,148,.72);font-size:13px;margin-top:3
 .zoomscroll img{width:210%;max-width:none;display:block}
 @media(max-width:560px){.rail{width:64px}.thumbs{padding:2px 8px}}
 @media(min-width:760px){.rail{width:104px}.thumbs{padding:2px 16px}}
-@media (max-width:430px){
+@media (max-width:680px){
   .books{grid-template-columns:repeat(3,1fr);gap:22px 14px;padding:18px 12px 0}
   .btitle{font-size:13.5px}
   .plaque{padding:12px 30px 10px}
