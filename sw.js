@@ -1,5 +1,5 @@
 'use strict';
-const SHELL_CACHE = 'xinbian-shell-v6';
+const SHELL_CACHE = 'xinbian-shell-v7';
 const BOOK_CACHE = 'xinbian-books-v1';
 const SHELL = [
   './', 'index.html', 'app.js', 'books.json',
@@ -48,7 +48,23 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // 页面外壳与封面: 缓存优先, 后台更新
+  // 页面导航: 联网优先(更新立即生效), 断网用缓存
+  if (e.request.mode === 'navigate') {
+    e.respondWith((async () => {
+      const cache = await caches.open(SHELL_CACHE);
+      try {
+        const res = await fetch(e.request);
+        if (res.ok) cache.put('index.html', res.clone());
+        return res;
+      } catch (_) {
+        const idx = await cache.match('index.html');
+        if (idx) return idx;
+        throw new Error('offline');
+      }
+    })());
+    return;
+  }
+  // 其他外壳与封面: 缓存优先, 后台更新
   e.respondWith((async () => {
     const cache = await caches.open(SHELL_CACHE);
     const hit = await cache.match(e.request, { ignoreSearch: true });
