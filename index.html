@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>新编教材 · 书柜</title>
+<meta name="description" content="新星书法新编教材书柜">
+<meta name="theme-color" content="#241a12">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="新编教材">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-512.png">
+<style>
+:root{
+  --wall:#2b2016; --wall2:#1d150e; --wood:#6b4423; --wood2:#4a2d15; --wood3:#7d5329;
+  --brass:#c9a25c; --brass2:#e8cd8f; --paper:#f3e9d2; --ink:#2a2118;
+  --muted:#c9b894; --accent:#a83226; --green:#7fae6a;
+  --pad:max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{
+  margin:0;color:var(--paper);
+  font-family:"Songti SC","STSong","Noto Serif SC",serif;
+  background:
+    radial-gradient(120% 520px at 50% -80px, rgba(255,196,110,.28), rgba(255,196,110,0) 62%),
+    repeating-linear-gradient(90deg, rgba(0,0,0,.16) 0 2px, transparent 2px 148px),
+    linear-gradient(180deg,#35261a 0%, var(--wall) 34%, var(--wall2) 100%);
+  min-height:100dvh;
+}
+.wrap{width:min(1180px,100%);margin-inline:auto;padding-inline:var(--pad);padding-bottom:calc(34px + env(safe-area-inset-bottom))}
+/* ---------- 头部牌匾 ---------- */
+header{text-align:center;padding:calc(26px + env(safe-area-inset-top)) 0 6px}
+.plaque{
+  display:inline-block;padding:14px 42px 12px;border-radius:6px;position:relative;
+  background:linear-gradient(180deg,#7a5228,#5b3a1a 55%,#4a2d15);
+  border:1px solid #8a6535;
+  box-shadow:0 10px 26px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,220,160,.45), inset 0 -2px 0 rgba(0,0,0,.45);
+}
+.plaque::before,.plaque::after{content:"";position:absolute;top:50%;width:9px;height:9px;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#f4dc9e,#a97f38 70%);transform:translateY(-50%)}
+.plaque::before{left:14px}.plaque::after{right:14px}
+h1{margin:0;font-size:clamp(30px,7vw,46px);letter-spacing:.34em;text-indent:.34em;font-weight:900;color:#f6e7c4;
+  text-shadow:0 2px 3px rgba(0,0,0,.7)}
+.sub{margin:12px 0 0;color:var(--muted);letter-spacing:.42em;text-indent:.42em;font-size:13px}
+.seal{display:inline-block;margin-top:12px;background:var(--accent);color:#fdf6ec;border-radius:4px;
+  padding:3px 9px;font-size:12px;letter-spacing:.3em;text-indent:.3em;box-shadow:0 3px 8px rgba(0,0,0,.5)}
+/* ---------- 控制栏 ---------- */
+.controls{position:sticky;top:0;z-index:30;margin:20px calc(var(--pad) * -1) 4px;padding:10px var(--pad);
+  background:linear-gradient(180deg,rgba(29,21,14,.94),rgba(29,21,14,.86));backdrop-filter:blur(10px);
+  border-bottom:1px solid rgba(201,162,92,.25)}
+.searchrow{display:flex;gap:10px;align-items:center}
+.search{flex:1;display:flex;align-items:center;gap:8px;background:rgba(243,233,210,.09);
+  border:1px solid rgba(201,162,92,.4);border-radius:999px;padding:0 16px;min-height:46px}
+.search svg{flex:none;opacity:.8}
+.search input{flex:1;min-width:0;background:none;border:0;outline:0;color:var(--paper);font:inherit;font-size:16px}
+.search input::placeholder{color:rgba(201,184,148,.75)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:10px 2px 2px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:40px;padding:7px 16px;border-radius:999px;border:1px solid rgba(201,162,92,.45);
+  background:transparent;color:var(--paper);font:inherit;font-size:15px;cursor:pointer}
+.chip.on{background:linear-gradient(180deg,#8a6535,#6b4423);border-color:var(--brass);color:#fff6df;
+  box-shadow:0 4px 12px rgba(0,0,0,.45)}
+/* ---------- 离线面板 ---------- */
+.offline{margin:16px 0 4px;border:1px solid rgba(201,162,92,.4);border-radius:14px;padding:14px 16px;
+  background:linear-gradient(180deg,rgba(107,68,35,.34),rgba(74,45,21,.34));
+  box-shadow:inset 0 1px 0 rgba(255,220,160,.22),0 8px 20px rgba(0,0,0,.35)}
+.offline .row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.offline .ttl{font-size:17px;font-weight:700;letter-spacing:.08em}
+.offline .hint{color:var(--muted);font-size:13.5px;line-height:1.6;margin-top:6px}
+.btn{min-height:46px;padding:10px 20px;border-radius:999px;border:1px solid var(--brass);cursor:pointer;
+  font:inherit;font-size:16px;font-weight:700;color:#2a1c0d;
+  background:linear-gradient(180deg,var(--brass2),var(--brass));box-shadow:0 5px 14px rgba(0,0,0,.45)}
+.btn:active{transform:translateY(1px)}
+.btn.ghost{background:transparent;color:var(--paper);border-color:rgba(201,162,92,.55);font-weight:400}
+.btn:disabled{opacity:.55}
+.bar{height:10px;border-radius:999px;background:rgba(0,0,0,.45);overflow:hidden;margin-top:12px;display:none;
+  border:1px solid rgba(201,162,92,.35)}
+.bar i{display:block;height:100%;width:0;border-radius:999px;
+  background:linear-gradient(90deg,#8fbf74,var(--green));transition:width .25s}
+.offstat{font-size:13.5px;color:var(--muted);margin-top:8px;min-height:1.2em}
+.done-badge{color:#b7dd9f;font-weight:700}
+/* ---------- 书架 ---------- */
+.shelf{margin-top:30px}
+.shelf-head{display:flex;align-items:center;gap:14px;margin:0 2px 2px}
+.shelf-head .plate{background:linear-gradient(180deg,#8a6535,#6b4423);color:#fff3d6;border:1px solid #a97f38;
+  padding:4px 18px;border-radius:4px;font-size:16px;font-weight:700;letter-spacing:.28em;text-indent:.28em;
+  box-shadow:0 4px 10px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,220,160,.5)}
+.shelf-head .cnt{color:var(--muted);font-size:13px;letter-spacing:.1em}
+.shelf-head::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,rgba(201,162,92,.55),transparent)}
+.books{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:26px 20px;
+  padding:22px 18px 0;margin-top:10px;border-radius:8px 8px 0 0;position:relative;
+  background:
+    radial-gradient(90% 200px at 50% 0, rgba(255,196,110,.14), transparent 70%),
+    linear-gradient(180deg,rgba(0,0,0,.34),rgba(0,0,0,.12) 60%,rgba(0,0,0,.3));
+  box-shadow:inset 0 14px 22px rgba(0,0,0,.55), inset 14px 0 18px rgba(0,0,0,.4), inset -14px 0 18px rgba(0,0,0,.4);
+}
+.plank{height:26px;border-radius:0 0 6px 6px;position:relative;
+  background:
+    repeating-linear-gradient(93deg, rgba(0,0,0,.13) 0 2px, transparent 2px 90px),
+    linear-gradient(180deg,var(--wood3) 0,#5f3c1d 38%,var(--wood2) 78%,#38220f 100%);
+  box-shadow:0 16px 24px rgba(0,0,0,.6), inset 0 2px 0 rgba(255,220,160,.5)}
+.book{background:none;border:0;padding:0;color:inherit;font:inherit;text-align:center;cursor:pointer;min-height:44px}
+.cover{position:relative;aspect-ratio:0.707;border-radius:3px 7px 7px 3px;overflow:hidden;background:#e9dfc9;
+  box-shadow:6px 10px 18px rgba(0,0,0,.62), inset 0 0 0 1px rgba(0,0,0,.18);
+  transition:transform .22s ease, box-shadow .22s ease}
+.cover img{width:100%;height:100%;object-fit:cover;display:block}
+.cover::before{content:"";position:absolute;inset:0 auto 0 0;width:9px;z-index:2;
+  background:linear-gradient(90deg,rgba(0,0,0,.42),rgba(255,255,255,.16) 55%,rgba(0,0,0,.18))}
+.cover::after{content:"";position:absolute;inset:0;z-index:2;
+  background:linear-gradient(112deg,transparent 55%,rgba(255,255,255,.14) 72%,transparent 88%)}
+.book:hover .cover,.book:focus-visible .cover{transform:translateY(-7px) rotate(-.6deg);
+  box-shadow:10px 20px 26px rgba(0,0,0,.68)}
+.offmark{position:absolute;right:6px;top:6px;z-index:3;background:rgba(58,92,44,.94);color:#eaf6df;
+  font-size:11px;padding:2px 8px;border-radius:999px;letter-spacing:.08em;display:none;
+  box-shadow:0 3px 8px rgba(0,0,0,.5)}
+.book.cached .offmark{display:block}
+.btitle{margin-top:10px;font-size:15px;line-height:1.45;font-weight:700;min-height:2.9em;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bmeta{color:var(--muted);font-size:12.5px;margin-top:2px}
+.empty{display:none;text-align:center;color:var(--muted);padding:56px 0 30px;font-size:16px;letter-spacing:.12em}
+footer{text-align:center;color:rgba(201,184,148,.72);font-size:13px;margin-top:36px;line-height:1.9}
+/* ---------- 详情抽屉 ---------- */
+.mask{position:fixed;inset:0;background:rgba(10,6,3,.66);backdrop-filter:blur(3px);z-index:60;
+  opacity:0;pointer-events:none;transition:opacity .25s}
+.mask.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:50%;bottom:0;z-index:61;width:min(560px,100%);transform:translate(-50%,105%);
+  transition:transform .32s cubic-bezier(.32,.9,.3,1);
+  background:linear-gradient(180deg,#3a2a1a,#2a1e12);border:1px solid rgba(201,162,92,.5);border-bottom:0;
+  border-radius:22px 22px 0 0;padding:14px 22px calc(20px + env(safe-area-inset-bottom));
+  box-shadow:0 -18px 44px rgba(0,0,0,.7)}
+.sheet.on{transform:translate(-50%,0)}
+.grab{width:52px;height:5px;border-radius:99px;background:rgba(201,162,92,.55);margin:0 auto 16px}
+.sheet .top{display:flex;gap:18px;align-items:flex-start}
+.sheet .cover{width:104px;flex:none}
+.sheet h2{margin:2px 0 8px;font-size:21px;line-height:1.4}
+.sheet .info{color:var(--muted);font-size:14px;line-height:1.9}
+.sheet .acts{display:grid;grid-template-columns:1.35fr 1fr;gap:12px;margin-top:20px}
+.sheet .acts .btn{width:100%}
+.sheet .subact{margin-top:12px;text-align:center}
+.linkbtn{background:none;border:0;color:var(--brass2);font:inherit;font-size:15px;min-height:44px;cursor:pointer;
+  text-decoration:underline;text-underline-offset:4px}
+/* ---------- 阅读器 ---------- */
+.reader{position:fixed;inset:0;z-index:80;background:#17110b;display:none;flex-direction:column}
+.reader.on{display:flex}
+.rbar{display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;
+  background:linear-gradient(180deg,#332416,#241a10);border-bottom:1px solid rgba(201,162,92,.35)}
+.rbar .rt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:16px;font-weight:700}
+.rbtn{min-width:46px;min-height:46px;border-radius:12px;border:1px solid rgba(201,162,92,.45);
+  background:rgba(243,233,210,.07);color:var(--paper);font:inherit;font-size:17px;cursor:pointer;padding:6px 12px}
+.rpage{color:var(--muted);font-size:14px;min-width:64px;text-align:center}
+.rbody{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;padding:16px 10px calc(26px + env(safe-area-inset-bottom))}
+.pagebox{margin:0 auto 16px;background:#fff;box-shadow:0 10px 28px rgba(0,0,0,.65);position:relative}
+.pagebox canvas{display:block;width:100%;height:auto}
+.pagebox .ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8a7c62;
+  font-size:15px;letter-spacing:.2em}
+.rbody iframe{width:100%;height:100%;border:0;background:#f4efe4;border-radius:6px}
+.rload{text-align:center;color:var(--muted);padding:60px 20px;line-height:2}
+@media (max-width:430px){
+  .books{grid-template-columns:repeat(3,1fr);gap:22px 14px;padding:18px 12px 0}
+  .btitle{font-size:13.5px}
+  .plaque{padding:12px 30px 10px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="plaque"><h1>新编教材</h1></div>
+    <p class="sub">新星书法 · 教材书柜</p>
+    <span class="seal">新星</span>
+  </header>
+
+  <div class="controls">
+    <div class="searchrow">
+      <label class="search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c9b894" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.8-3.8"/></svg>
+        <input id="q" type="search" placeholder="搜教材名，如：行书、卷面、碑" autocomplete="off">
+      </label>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <section class="offline" id="offlinePanel">
+    <div class="row">
+      <span class="ttl" id="offTitle">离线书柜</span>
+      <span style="flex:1"></span>
+      <button class="btn" id="btnAll">全部离线下载</button>
+      <button class="btn ghost" id="btnPause" style="display:none">暂停</button>
+    </div>
+    <div class="hint" id="offHint">第一次打开时把全部教材存进手机，之后断网也能看、也能下载。建议先在 Safari 里点「分享 → 添加到主屏幕」，再从主屏幕图标打开下载，这样离线内容不会被清理。</div>
+    <div class="bar" id="bar"><i id="barFill"></i></div>
+    <div class="offstat" id="offStat">正在清点书柜…</div>
+  </section>
+
+  <main id="shelves"></main>
+  <div class="empty" id="empty">书柜里没有这本书，换个词试试</div>
+
+  <footer>点书封看详情 · 阅读时可放大翻页<br>教材存于本机后，飞行模式也能打开</footer>
+</div>
+
+<div class="mask" id="mask"></div>
+<section class="sheet" id="sheet" aria-hidden="true">
+  <div class="grab"></div>
+  <div class="top">
+    <div class="cover"><img id="shCover" alt=""></div>
+    <div>
+      <h2 id="shTitle"></h2>
+      <div class="info" id="shInfo"></div>
+    </div>
+  </div>
+  <div class="acts">
+    <button class="btn" id="shRead">开始阅读</button>
+    <button class="btn ghost" id="shDownload">下载这本</button>
+  </div>
+  <div class="subact"><button class="linkbtn" id="shCache">只把这本存到手机（离线）</button></div>
+</section>
+
+<section class="reader" id="reader">
+  <div class="rbar">
+    <button class="rbtn" id="rBack">‹ 书柜</button>
+    <div class="rt" id="rTitle"></div>
+    <span class="rpage" id="rPage"></span>
+    <button class="rbtn" id="rZoomOut" aria-label="缩小">−</button>
+    <button class="rbtn" id="rZoomIn" aria-label="放大">＋</button>
+    <button class="rbtn" id="rDownload">下载</button>
+  </div>
+  <div class="rbody" id="rBody"></div>
+</section>
+
+<script src="lib/pdf.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
