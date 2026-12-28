@@ -25,7 +25,7 @@ function renderShelves(){
       <div class="shelf-head"><span class="plate">${cat}</span><span class="cnt">${list.length} 本</span></div>
       <div class="books">${list.map(b => `
         <button class="book" data-id="${b.id}" aria-label="${b.title}">
-          <span class="cover"><img src="${b.cover}" alt="${b.title}封面" loading="lazy"><span class="offmark">已离线</span></span>
+          <span class="cover"><img src="${b.cover}" alt="${b.title}封面" loading="lazy"></span>
           <span class="btitle">${b.title}</span>
           <span class="bmeta">${b.pages ? b.pages + ' 页 · ' : ''}${fmtMB(b.size)}</span>
         </button>`).join('')}

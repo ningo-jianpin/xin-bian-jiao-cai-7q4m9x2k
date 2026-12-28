@@ -232,5 +232,18 @@
   "size": 12517339,
   "origSize": 28633535,
   "downloadName": "中国书法经典故事绘本.pdf"
+ },
+ {
+  "id": "book-19",
+  "title": "文徵明滕王阁序",
+  "cat": "毛笔碑帖",
+  "tag": "B5",
+  "file": "books/book-19.pdf",
+  "cover": "covers/book-19.jpg",
+  "type": "pdf",
+  "pages": 45,
+  "size": 11888218,
+  "origSize": 18077191,
+  "downloadName": "文徵明滕王阁序_B5均排版.pdf"
  }
 ]
